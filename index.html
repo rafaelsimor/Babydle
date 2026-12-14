@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff8fa">
+    <title>babydle — daily music quiz</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #292329;
+        --muted: #a3979d;
+        --pink: #e8c1cd;
+        --pink-deep: #cc8fa1;
+        --pink-pale: #f7e9ed;
+        --locked: #eee5e8;
+        --page: #fff8fa;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 50% 20%, #fff 0, transparent 56%),
+          var(--page);
+        color: var(--ink);
+        font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+      }
+
+      .site-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 24px 16px 10px;
+      }
+
+      .brand-mark {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        height: 28px;
+      }
+
+      .brand-mark span {
+        width: 8px;
+        border-radius: 5px;
+        background: var(--pink-deep);
+      }
+
+      .brand-mark span:nth-child(1) {
+        height: 22px;
+      }
+
+      .brand-mark span:nth-child(2) {
+        height: 28px;
+        background: #e7b6c5;
+      }
+
+      .brand-mark span:nth-child(3) {
+        height: 18px;
+        background: #f0d7de;
+      }
+
+      .wordmark {
+        font-size: 25px;
+        font-weight: 800;
+        letter-spacing: -1.3px;
+      }
+
+      .header-divider {
+        color: var(--pink-deep);
+        font-size: 22px;
+        font-weight: 300;
+      }
+
+      .edition {
+        color: #94858c;
+        font-size: 17px;
+        font-weight: 600;
+      }
+
+      .tagline {
+        margin: 0;
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        text-align: center;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      .country-selector {
+        display: flex;
+        justify-content: center;
+        margin: 24px 16px 0;
+      }
+
+      .country-selector select {
+        min-width: 180px;
+        height: 40px;
+        padding: 0 38px 0 14px;
+        border: 1px solid var(--pink);
+        border-radius: 12px;
+        background: #fff;
+        color: var(--ink);
+        font: inherit;
+        font-size: 14px;
+        cursor: pointer;
+      }
+
+      .country-selector select:focus-visible {
+        outline: 3px solid var(--pink-pale);
+        outline-offset: 2px;
+      }
+
+      main {
+        width: min(100% - 32px, 660px);
+        margin: 24px auto 36px;
+      }
+
+      .game-board {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 20px;
+        align-items: stretch;
+      }
+
+      .column {
+        min-width: 0;
+        min-height: 660px;
+        border-radius: 20px;
+      }
+
+      .active-column {
+        padding: 18px 16px 20px;
+        background: var(--pink);
+      }
+
+      .play-link {
+        display: grid;
+        width: 100%;
+        height: 48px;
+        margin: 0 0 14px;
+        place-items: center;
+        border-radius: 13px;
+        background: #d7a6b5;
+        color: white;
+        text-decoration: none;
+        transition: background-color 140ms ease, transform 140ms ease;
+      }
+
+      .play-link:hover {
+        transform: translateY(-1px);
+        background: #c98b9e;
+      }
+
+      .play-link:focus-visible,
+      .album-link:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+      }
+
+      .play-icon {
+        width: 0;
+        height: 0;
+        margin-left: 4px;
+        border-top: 9px solid transparent;
+        border-bottom: 9px solid transparent;
+        border-left: 14px solid currentColor;
+      }
+
+      .album-list {
+        display: grid;
+        gap: 14px;
+      }
+
+      .album-link {
+        display: block;
+        overflow: hidden;
+        aspect-ratio: 1;
+        border-radius: 15px;
+        background: #eadde1;
+        transition: transform 140ms ease, box-shadow 140ms ease;
+      }
+
+      .album-link:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgb(82 48 59 / 14%);
+      }
+
+      .album-link img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .locked-column {
+        display: grid;
+        place-items: center;
+        background: var(--locked);
+      }
+
+      .lock-icon {
+        width: 43px;
+        height: 50px;
+        color: #fffdf9;
+      }
+
+      .lock-icon path {
+        fill: currentColor;
+      }
+
+      @media (max-width: 600px) {
+        main {
+          width: min(100% - 28px, 440px);
+          margin-top: 32px;
+        }
+
+        .game-board {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px;
+        }
+
+        .column {
+          min-height: 160px;
+          border-radius: 17px;
+        }
+
+        .active-column {
+          grid-column: 1 / -1;
+          padding: 14px;
+        }
+
+        .album-list {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .play-link {
+          height: 44px;
+          margin-bottom: 12px;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="site-header" aria-label="babydle daily music quiz">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <span class="wordmark">babydle</span>
+        <span class="header-divider" aria-hidden="true">/</span>
+        <span class="edition">daily mix</span>
+      </div>
+      <p class="tagline">a little music for your day</p>
+    </header>
+
+    <div class="country-selector">
+      <label>
+        <span class="sr-only">Country</span>
+        <select aria-label="Country">
+          <option value="Brazil">Brazil</option>
+          <option value="Jordan">Jordan</option>
+          <option value="Ireland">Ireland</option>
+          <option value="Australia">Australia</option>
+          <option value="Canada">Canada</option>
+          <option value="Malta">Malta</option>
+          <option value="New Zealand">New Zealand</option>
+          <option value="United Kingdom">United Kingdom</option>
+          <option value="United States">United States</option>
+        </select>
+      </label>
+    </div>
+
+    <main>
+      <section class="game-board" aria-label="Daily music game">
+        <div class="column active-column">
+          <a class="play-link" href="#" aria-label="Play today's game">
+            <span class="play-icon" aria-hidden="true"></span>
+          </a>
+          <div class="album-list" aria-label="Today's music clues">
+            <a class="album-link" href="#" aria-label="Music clue 1">
+              <img src="./default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 2">
+              <img src="./default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 3">
+              <img src="./default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 4">
+              <img src="./default.jpg" alt="Mystery music clue">
+            </a>
+          </div>
+        </div>
+
+        <div class="column locked-column" aria-label="Coming soon">
+          <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
+            <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
+          </svg>
+        </div>
+
+        <div class="column locked-column" aria-label="Coming soon">
+          <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
+            <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
+          </svg>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
