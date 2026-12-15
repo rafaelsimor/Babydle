@@ -2,6 +2,9 @@ const clueDialog = document.querySelector(".clue-dialog");
 const dialogArtwork = clueDialog.querySelector(".dialog-artwork");
 const dialogTitle = clueDialog.querySelector("#dialog-title");
 const dialogDescription = clueDialog.querySelector("#dialog-description");
+const dialogAction = clueDialog.querySelector(".dialog-action");
+const dialogResult = clueDialog.querySelector(".dialog-result");
+const dialogAnswer = clueDialog.querySelector(".dialog-answer");
 const albumTiles = Array.from(document.querySelectorAll(".album-link"));
 const playButton = document.querySelector(".play-link");
 const countrySelector = document.querySelector(".country-selector select");
@@ -117,6 +120,31 @@ async function loadMusicClues() {
     loadError.hidden = false;
   }
 
+  let submittedGuess = null;
+  const showSubmittedGuess = () => {
+    const { isCorrect } = submittedGuess;
+    const answerImage = dialogAnswer.querySelector("img");
+    const answerImageUrl = new URL("/image", window.location.origin);
+    answerImageUrl.searchParams.set("url", previewTrack.album.cover_medium);
+
+    answerImage.src = answerImageUrl.toString();
+    answerImage.alt = `Correct album cover: ${previewTrack.album.title}`;
+    dialogAnswer.querySelector(".dialog-answer-intro").textContent = isCorrect
+      ? "You're right! It's "
+      : "The correct song was ";
+    dialogAnswer.querySelector(".dialog-answer-song").textContent = previewTrack.title;
+    dialogAnswer.querySelector(".dialog-answer-by").textContent = " by ";
+    dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
+    dialogAnswer.querySelector(".dialog-answer-from").textContent = " from ";
+    dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
+    dialogResult.textContent = isCorrect ? "hit!" : "miss!";
+    dialogResult.classList.toggle("is-correct", isCorrect);
+    dialogAnswer.classList.toggle("is-correct", isCorrect);
+    dialogAction.hidden = true;
+    dialogResult.hidden = false;
+    dialogAnswer.hidden = false;
+  };
+
   albumTiles.forEach((tile, index) => {
     const track = tracks[index];
     const image = tile.querySelector("img");
@@ -126,16 +154,29 @@ async function loadMusicClues() {
     tileImageUrl.searchParams.set("url", track.album.cover_medium);
     image.src = tileImageUrl.toString();
     image.alt = `Album cover: ${description}`;
-    tile.setAttribute("aria-label", `Show album details for ${description}`);
+    tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
 
     tile.addEventListener("click", (event) => {
       event.preventDefault();
-      const dialogImageUrl = new URL("/image", window.location.origin);
-      dialogImageUrl.searchParams.set("url", track.album.cover_big);
-      dialogArtwork.src = dialogImageUrl.toString();
-      dialogArtwork.alt = `Album cover: ${description}`;
+      const selectedArtworkUrl = new URL("/image", window.location.origin);
+      selectedArtworkUrl.searchParams.set("url", track.album.cover_big);
+      dialogArtwork.src = selectedArtworkUrl.toString();
+      dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
       dialogTitle.textContent = track.album.title;
       dialogDescription.textContent = track.artist.name;
+      dialogAction.hidden = Boolean(submittedGuess);
+      dialogResult.hidden = true;
+      dialogAnswer.hidden = true;
+      dialogResult.classList.remove("is-correct");
+      dialogAnswer.classList.remove("is-correct");
+
+      dialogAction.onclick = () => {
+        submittedGuess = {
+          track,
+          isCorrect: track.album.id === previewTrack.album.id
+        };
+        showSubmittedGuess();
+      };
       clueDialog.showModal();
     });
   });
@@ -147,9 +188,7 @@ loadMusicClues().catch((error) => {
   loadError.hidden = false;
 });
 
-clueDialog.querySelectorAll(".dialog-close, .dialog-action").forEach((button) => {
-  button.addEventListener("click", () => clueDialog.close());
-});
+clueDialog.querySelector(".dialog-close").addEventListener("click", () => clueDialog.close());
 
 clueDialog.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && clueDialog.open) {

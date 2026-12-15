@@ -85,11 +85,18 @@
       <div class="dialog-details">
         <div class="dialog-copy">
           <h2 id="dialog-title">Music clue 1</h2>
-          <p id="dialog-description">Today's mystery track</p>
+          <p id="dialog-description">Selected album artist</p>
         </div>
-        <button class="dialog-action" type="button">
-          My Guess <span aria-hidden="true">&#10003;</span>
-        </button>
+      </div>
+      <button class="dialog-action" type="button">My Guess</button>
+      <p class="dialog-result" aria-live="polite" hidden></p>
+      <div class="dialog-answer" hidden>
+        <img src="./images/default.jpg" alt="">
+        <p>
+          <span class="dialog-answer-intro"></span><strong class="dialog-answer-song"></strong>
+          <span class="dialog-answer-by"></span><strong class="dialog-answer-artist"></strong>
+          <span class="dialog-answer-from"></span><strong class="dialog-answer-album"></strong>
+        </p>
       </div>
     </dialog>
 
