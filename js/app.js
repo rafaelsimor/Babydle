@@ -200,8 +200,6 @@ async function loadMusicClues() {
         dialogAction.hidden = Boolean(guesses[roundIndex]);
         dialogResult.hidden = true;
         dialogAnswer.hidden = true;
-        dialogResult.classList.remove("is-correct");
-        dialogAnswer.classList.remove("is-correct");
 
         dialogAction.onclick = () => {
           if (guesses[roundIndex]) {
@@ -221,9 +219,6 @@ async function loadMusicClues() {
           renderRoundState();
           showSubmittedGuess(roundIndex);
         };
-        if (guesses[roundIndex]) {
-          showSubmittedGuess(roundIndex);
-        }
         clueDialog.showModal();
       });
     });
@@ -240,17 +235,10 @@ async function loadMusicClues() {
 
     answerImage.src = answerImageUrl.toString();
     answerImage.alt = `Correct album cover: ${previewTrack.album.title}`;
-    dialogAnswer.querySelector(".dialog-answer-intro").textContent = guess.isCorrect
-      ? "You're right! It's "
-      : "The correct song was ";
-    dialogAnswer.querySelector(".dialog-answer-song").textContent = previewTrack.title;
-    dialogAnswer.querySelector(".dialog-answer-by").textContent = " by ";
     dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
-    dialogAnswer.querySelector(".dialog-answer-from").textContent = " from ";
     dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
-    dialogResult.textContent = guess.isCorrect ? "hit!" : "miss!";
+    dialogResult.textContent = guess.isCorrect ? "Hit!" : "Miss!";
     dialogResult.classList.toggle("is-correct", guess.isCorrect);
-    dialogAnswer.classList.toggle("is-correct", guess.isCorrect);
     dialogAction.hidden = true;
     dialogResult.hidden = false;
     dialogAnswer.hidden = false;

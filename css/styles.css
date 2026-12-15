@@ -209,15 +209,15 @@ main {
 }
 
 .album-link.is-correct {
-  border-color: #208548;
+  border-color: #00a82a;
 }
 
 .album-link.is-answer {
-  border-color: #208548;
+  border-color: #00a82a;
 }
 
 .album-link.is-incorrect {
-  border-color: #d64252;
+  border-color: #ed1b24;
 }
 
 .album-link:hover {
@@ -348,7 +348,7 @@ main {
   padding: 8px 12px;
   border: 0;
   border-radius: 8px;
-  background: #e40000;
+  background: #ed1b24;
   color: #fff;
   font-size: 25px;
   font-weight: 800;
@@ -357,7 +357,7 @@ main {
 }
 
 .dialog-result.is-correct {
-  background: #008000;
+  background: #00a82a;
 }
 
 .dialog-answer {
@@ -385,10 +385,6 @@ main {
 
 .dialog-answer p {
   margin: 0;
-}
-
-.dialog-answer.is-correct {
-  font-weight: 400;
 }
 
 .dialog-answer strong {
