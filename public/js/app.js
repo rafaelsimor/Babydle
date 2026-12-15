@@ -3,9 +3,21 @@ const dialogArtwork = clueDialog.querySelector(".dialog-artwork");
 const dialogTitle = clueDialog.querySelector("#dialog-title");
 const dialogDescription = clueDialog.querySelector("#dialog-description");
 const albumTiles = Array.from(document.querySelectorAll(".album-link"));
+const countrySelector = document.querySelector(".country-selector select");
 const loadError = document.querySelector(".load-error");
 const loadErrorMessage = loadError.querySelector(".load-error-message");
 const localServerLink = loadError.querySelector(".local-server-link");
+
+const requestedCountry = new URLSearchParams(window.location.search).get("country");
+if (Array.from(countrySelector.options).some((option) => option.value === requestedCountry)) {
+  countrySelector.value = requestedCountry;
+}
+
+countrySelector.addEventListener("change", () => {
+  const pageUrl = new URL(window.location.href);
+  pageUrl.searchParams.set("country", countrySelector.value);
+  window.location.assign(pageUrl);
+});
 
 async function loadMusicClues() {
   if (window.location.protocol === "file:") {
@@ -15,7 +27,7 @@ async function loadMusicClues() {
     return;
   }
 
-  const response = await fetch("/api/albums");
+  const response = await fetch(`/api/albums?country=${encodeURIComponent(countrySelector.value)}`);
   if (!response.ok) {
     throw new Error(`Album request failed with status ${response.status}`);
   }

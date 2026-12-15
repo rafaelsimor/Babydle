@@ -1,4 +1,5 @@
 const DEEZER_IMAGE_HOST = "cdn-images.dzcdn.net";
+const DEEZER_CHART_COUNTRIES = new Set(["ie", "br", "jo", "au", "ca", "mt", "nz", "es", "gb", "us"]);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -68,19 +69,43 @@ async function handleAlbumsRequest(request, env) {
     });
   }
 
-  const chartUrl = new URL("/data/sample_chart.json", request.url);
-  const chartResponse = await env.ASSETS.fetch(new Request(chartUrl));
+  const requestUrl = new URL(request.url);
+  const country = requestUrl.searchParams.get("country") || "ie";
+  if (!DEEZER_CHART_COUNTRIES.has(country)) {
+    return textResponse("Unsupported chart country.", 400);
+  }
+
+  if (typeof env.reefapikey !== "string" || env.reefapikey.length === 0) {
+    console.error("The Reef API key is not configured.");
+    return textResponse("The album service is not configured.", 500);
+  }
+
+  const chartResponse = await fetch("https://api.reefapi.com/deezer/v1/chart", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": env.reefapikey,
+    },
+    body: JSON.stringify({
+      country,
+      type: "tracks",
+      limit: 100,
+    }),
+    signal: AbortSignal.timeout(15000),
+  });
   if (!chartResponse.ok) {
-    console.error(`Unable to load the sample chart: ${chartResponse.status}`);
-    return textResponse("Unable to load the sample chart.", 500);
+    console.error(`Unable to load the Reef chart: ${chartResponse.status}`);
+    return textResponse("Unable to load the music chart.", 502);
   }
 
   const chart = await chartResponse.json();
-  if (!Array.isArray(chart.data)) {
-    return textResponse("The sample chart has an invalid format.", 500);
+  const chartTracks = Array.isArray(chart.data) ? chart.data : chart.data?.results;
+  if (!Array.isArray(chartTracks)) {
+    console.error("The Reef chart has an invalid format.");
+    return textResponse("The music chart has an invalid format.", 502);
   }
 
-  const tracks = chart.data.filter((track) =>
+  const tracks = chartTracks.filter((track) =>
     typeof track.album?.title === "string"
     && typeof track.album.cover_medium === "string"
     && typeof track.album.cover_big === "string"
@@ -88,11 +113,12 @@ async function handleAlbumsRequest(request, env) {
   );
 
   if (tracks.length < 12) {
-    return textResponse("The chart must contain at least 12 tracks with album and artist details.", 500);
+    console.error("The Reef chart contains fewer than 12 tracks with album and artist details.");
+    return textResponse("The chart must contain at least 12 tracks with album and artist details.", 502);
   }
 
   const today = new Date().toISOString().slice(0, 10);
-  const random = createSeededRandom(hashSeed(today));
+  const random = createSeededRandom(hashSeed(`${today}-${country}`));
   for (let index = tracks.length - 1; index > 0; index -= 1) {
     const randomIndex = Math.floor(random() * (index + 1));
     [tracks[index], tracks[randomIndex]] = [tracks[randomIndex], tracks[index]];
