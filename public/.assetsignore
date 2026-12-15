@@ -1,0 +1,10 @@
+*
+!index.html
+!css/
+!css/**
+!js/
+!js/**
+!images/
+!images/**
+!data/
+!data/**

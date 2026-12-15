@@ -1,0 +1,238 @@
+const DEEZER_IMAGE_HOST = "cdn-images.dzcdn.net";
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+const MAX_REDIRECTS = 3;
+const ALLOWED_CONTENT_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+]);
+
+function isAllowedImageUrl(url) {
+  return url.protocol === "https:"
+    && url.hostname === DEEZER_IMAGE_HOST
+    && !url.port
+    && !url.username
+    && !url.password
+    && url.pathname.startsWith("/images/cover/");
+}
+
+function textResponse(message, status) {
+  return new Response(message, {
+    status,
+    headers: {
+      "Access-Control-Allow-Origin": "*",
+      "Cache-Control": "no-store",
+      "Content-Type": "text/plain; charset=utf-8",
+    },
+  });
+}
+
+function jsonResponse(data) {
+  return new Response(JSON.stringify(data), {
+    headers: {
+      "Cache-Control": "no-store",
+      "Content-Type": "application/json; charset=utf-8",
+    },
+  });
+}
+
+async function handleAlbumsRequest(request, env) {
+  if (request.method !== "GET") {
+    return new Response("Method not allowed.", {
+      status: 405,
+      headers: {
+        "Allow": "GET",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
+  }
+
+  const chartUrl = new URL("/data/sample_chart.json", request.url);
+  const chartResponse = await env.ASSETS.fetch(new Request(chartUrl));
+  if (!chartResponse.ok) {
+    console.error(`Unable to load the sample chart: ${chartResponse.status}`);
+    return textResponse("Unable to load the sample chart.", 500);
+  }
+
+  const chart = await chartResponse.json();
+  if (!Array.isArray(chart.data)) {
+    return textResponse("The sample chart has an invalid format.", 500);
+  }
+
+  const tracks = chart.data.filter((track) =>
+    typeof track.album?.title === "string"
+    && typeof track.album.cover_medium === "string"
+    && typeof track.album.cover_big === "string"
+    && typeof track.artist?.name === "string"
+  );
+
+  if (tracks.length < 12) {
+    return textResponse("The chart must contain at least 12 tracks with album and artist details.", 500);
+  }
+
+  for (let index = tracks.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [tracks[index], tracks[randomIndex]] = [tracks[randomIndex], tracks[index]];
+  }
+
+  return jsonResponse({ data: tracks.slice(0, 12) });
+}
+
+async function handleImageRequest(request) {
+  const requestUrl = new URL(request.url);
+  const imageUrlParameter = requestUrl.searchParams.get("url");
+
+  if (!imageUrlParameter || imageUrlParameter.length > 2048) {
+    return textResponse("Provide a valid image URL.", 400);
+  }
+
+  let upstreamUrl;
+  try {
+    upstreamUrl = new URL(imageUrlParameter);
+  } catch {
+    return textResponse("Provide a valid image URL.", 400);
+  }
+
+  if (!isAllowedImageUrl(upstreamUrl)) {
+    return textResponse("Only Deezer album cover images are supported.", 400);
+  }
+
+  let upstreamResponse;
+  for (let redirectCount = 0; redirectCount <= MAX_REDIRECTS; redirectCount += 1) {
+    upstreamResponse = await fetch(upstreamUrl, {
+      method: request.method,
+      headers: {
+        Referer: "https://www.deezer.com/",
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(15000),
+      cf: {
+        cacheEverything: true,
+        cacheTtl: 86400,
+      },
+    });
+
+    if (![301, 302, 303, 307, 308].includes(upstreamResponse.status)) {
+      break;
+    }
+
+    const location = upstreamResponse.headers.get("Location");
+    if (!location || redirectCount === MAX_REDIRECTS) {
+      return textResponse("The image provider returned an invalid redirect.", 502);
+    }
+
+    upstreamUrl = new URL(location, upstreamUrl);
+    if (!isAllowedImageUrl(upstreamUrl)) {
+      return textResponse("The image provider redirected to an unsupported host.", 502);
+    }
+  }
+
+  if (!upstreamResponse.ok) {
+    return textResponse(`The image provider returned status ${upstreamResponse.status}.`, 502);
+  }
+
+  const contentType = upstreamResponse.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
+  if (!ALLOWED_CONTENT_TYPES.has(contentType)) {
+    return textResponse("The image provider returned an unsupported content type.", 502);
+  }
+
+  const contentLength = Number(upstreamResponse.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_IMAGE_SIZE) {
+    return textResponse("The image provider returned an oversized image.", 502);
+  }
+
+  const headers = new Headers({
+    "Access-Control-Allow-Origin": "*",
+    "Cache-Control": "public, max-age=86400",
+    "Content-Type": contentType,
+    "X-Content-Type-Options": "nosniff",
+  });
+
+  if (request.method === "HEAD") {
+    await upstreamResponse.body?.cancel();
+    return new Response(null, { status: 200, headers });
+  }
+
+  if (!upstreamResponse.body) {
+    return textResponse("The image provider returned an empty response.", 502);
+  }
+
+  const reader = upstreamResponse.body.getReader();
+  const chunks = [];
+  let imageSize = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+
+    imageSize += value.byteLength;
+    if (imageSize > MAX_IMAGE_SIZE) {
+      await reader.cancel();
+      return textResponse("The image provider returned an oversized image.", 502);
+    }
+
+    chunks.push(value);
+  }
+
+  const image = new Uint8Array(imageSize);
+  let offset = 0;
+  for (const chunk of chunks) {
+    image.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+
+  headers.set("Content-Length", String(image.byteLength));
+  return new Response(image, { status: 200, headers });
+}
+
+export default {
+  async fetch(request, env) {
+    const requestUrl = new URL(request.url);
+
+    if (requestUrl.pathname === "/api/albums") {
+      try {
+        return await handleAlbumsRequest(request, env);
+      } catch (error) {
+        console.error("Unable to load album samples:", error);
+        return textResponse("Unable to load album samples.", 500);
+      }
+    }
+
+    if (requestUrl.pathname !== "/image") {
+      return env.ASSETS.fetch(request);
+    }
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "Access-Control-Allow-Headers": "Content-Type",
+          "Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Max-Age": "86400",
+        },
+      });
+    }
+
+    if (request.method !== "GET" && request.method !== "HEAD") {
+      return new Response("Method not allowed.", {
+        status: 405,
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Allow": "GET, HEAD, OPTIONS",
+          "Content-Type": "text/plain; charset=utf-8",
+        },
+      });
+    }
+
+    try {
+      return await handleImageRequest(request);
+    } catch (error) {
+      console.error("Image proxy request failed:", error);
+      return textResponse("Unable to fetch the image.", 502);
+    }
+  },
+};

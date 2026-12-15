@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#fff8fa">
+    <link rel="icon" type="image/png" href="./images/favicon.png">
+    <title>babydle</title>
+    <link rel="stylesheet" href="./css/styles.css">
+  </head>
+  <body>
+    <header>
+      <div class="site-header" aria-label="babydle">
+        <div class="brand-mark" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <span class="wordmark">babydle</span>
+        <span class="header-divider" aria-hidden="true">/</span>
+        <span class="edition">baby parade</span>
+      </div>
+      <p class="tagline">a little (more) music for your day</p>
+    </header>
+
+    <div class="country-selector">
+      <label>
+        <span class="sr-only">Country</span>
+        <select aria-label="Country">
+          <option value="Ireland" data-country-code="ie">Ireland</option>
+          <option value="Brazil" data-country-code="br">Brazil</option>
+          <option value="Jordan" data-country-code="jo">Jordan</option>
+          <option value="Australia" data-country-code="au">Australia</option>
+          <option value="Canada" data-country-code="ca">Canada</option>
+          <option value="Malta" data-country-code="mt">Malta</option>
+          <option value="New Zealand" data-country-code="nz">New Zealand</option>
+          <option value="United Kingdom" data-country-code="gb">United Kingdom</option>
+          <option value="United States" data-country-code="us">United States</option>
+        </select>
+      </label>
+    </div>
+
+    <main>
+      <section class="game-board" aria-label="Daily music game">
+        <div class="column active-column">
+          <a class="play-link" href="#" aria-label="Play today's game">
+            <span class="play-icon" aria-hidden="true"></span>
+          </a>
+          <div class="album-list" aria-label="Today's music clues">
+            <a class="album-link" href="#" aria-label="Music clue 1">
+              <img src="./images/default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 2">
+              <img src="./images/default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 3">
+              <img src="./images/default.jpg" alt="Mystery music clue">
+            </a>
+            <a class="album-link" href="#" aria-label="Music clue 4">
+              <img src="./images/default.jpg" alt="Mystery music clue">
+            </a>
+          </div>
+          <p class="load-error" role="alert" hidden>
+            <span class="load-error-message"></span>
+            <a class="local-server-link" href="http://127.0.0.1:8787/" hidden>Open Babydle on the local server</a>
+          </p>
+        </div>
+
+        <div class="column locked-column" aria-label="Locked">
+          <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
+            <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
+          </svg>
+        </div>
+
+        <div class="column locked-column" aria-label="Locked">
+          <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
+            <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
+          </svg>
+        </div>
+      </section>
+    </main>
+
+    <dialog class="clue-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+      <button class="dialog-close" type="button" aria-label="Close clue dialog">&times;</button>
+      <img class="dialog-artwork" src="./images/default.jpg" alt="Mystery music clue artwork">
+      <div class="dialog-details">
+        <div class="dialog-copy">
+          <h2 id="dialog-title">Music clue 1</h2>
+          <p id="dialog-description">Today's mystery track</p>
+        </div>
+        <button class="dialog-action" type="button">
+          My Guess <span aria-hidden="true">&#10003;</span>
+        </button>
+      </div>
+    </dialog>
+
+    <script src="./js/app.js" defer></script>
+  </body>
+</html>
