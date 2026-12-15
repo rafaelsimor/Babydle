@@ -77,13 +77,18 @@ async function loadMusicClues() {
     return;
   }
 
-  const response = await fetch(`${API_ORIGIN}/api/albums?country=${encodeURIComponent(countrySelector.value)}`);
+  const response = await fetch(`${API_ORIGIN}/api/albums?country=${encodeURIComponent(countrySelector.value)}`, {
+    cache: "no-store",
+  });
   if (!response.ok) {
     throw new Error(`Album request failed with status ${response.status}`);
   }
 
   const result = await response.json();
   const tracks = result.data;
+  const gameVersion = typeof result.gameVersion === "string" && result.gameVersion.length > 0
+    ? result.gameVersion
+    : null;
 
   if (!Array.isArray(tracks) || tracks.length < 12) {
     throw new Error("The album endpoint must return at least 12 samples.");
@@ -108,6 +113,7 @@ async function loadMusicClues() {
 
   const country = countrySelector.value;
   const savedCountryState = dailyGuessState.countries[country];
+  const savedGameVersion = savedCountryState?.gameVersion ?? null;
   const isValidGuess = (guess, roundIndex) =>
     guess
     && Number.isSafeInteger(guess.trackIndex)
@@ -116,23 +122,25 @@ async function loadMusicClues() {
     && typeof guess.isCorrect === "boolean";
   const guesses = [];
 
-  if (Array.isArray(savedCountryState?.guesses)) {
+  if (savedGameVersion === gameVersion && Array.isArray(savedCountryState?.guesses)) {
     for (let roundIndex = 0; roundIndex < 3; roundIndex += 1) {
       if (!isValidGuess(savedCountryState.guesses[roundIndex], roundIndex)) {
         break;
       }
       guesses.push(savedCountryState.guesses[roundIndex]);
     }
-  } else if (isValidGuess(savedCountryState, 0)) {
+  } else if (savedGameVersion === gameVersion && isValidGuess(savedCountryState, 0)) {
     guesses.push(savedCountryState);
   }
 
   const rounds = roundColumns.map((column, roundIndex) => {
     const roundStart = roundIndex * 4;
     const roundTracks = tracks.slice(roundStart, roundStart + 4);
-    const seedValue = roundIndex === 0
-      ? `${today}-${country}-preview`
-      : `${today}-${country}-preview-${roundIndex}`;
+    const seedValue = gameVersion
+      ? `${today}-${country}-${gameVersion}-preview-${roundIndex}`
+      : roundIndex === 0
+        ? `${today}-${country}-preview`
+        : `${today}-${country}-preview-${roundIndex}`;
     const seededRandom = createSeededRandom(hashSeed(seedValue));
     const previewTrack = roundTracks[Math.floor(seededRandom() * roundTracks.length)];
     const answerTrackIndex = tracks.findIndex((track, index) =>
@@ -210,7 +218,7 @@ async function loadMusicClues() {
             trackIndex,
             isCorrect: track.album.id === previewTrack.album.id
           };
-          dailyGuessState.countries[country] = { guesses };
+          dailyGuessState.countries[country] = { gameVersion, guesses };
           try {
             window.localStorage.setItem("babydle-guesses", JSON.stringify(dailyGuessState));
           } catch (error) {

@@ -1,6 +1,8 @@
 const DEEZER_IMAGE_HOST = "cdn-images.dzcdn.net";
 const DEEZER_PREVIEW_HOST = "cdnt-preview.dzcdn.net";
 const DEEZER_CHART_COUNTRIES = new Set(["ie", "br", "jo", "au", "ca", "mt", "nz", "es", "gb", "us"]);
+const DAILY_TRACKS_CACHE_VERSION = 1;
+const REEF_CHART_LIMIT = 50;
 const ALLOWED_API_ORIGINS = new Set(["https://rafaelsimor.github.io"]);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -121,6 +123,8 @@ async function handleAlbumsRequest(request, env) {
   cacheUrl.search = "";
   cacheUrl.searchParams.set("country", country);
   cacheUrl.searchParams.set("date", today);
+  cacheUrl.searchParams.set("limit", String(REEF_CHART_LIMIT));
+  cacheUrl.searchParams.set("version", String(DAILY_TRACKS_CACHE_VERSION));
   const cacheKey = new Request(cacheUrl, { method: "GET" });
   let cache;
   try {
@@ -149,7 +153,7 @@ async function handleAlbumsRequest(request, env) {
       body: JSON.stringify({
         country,
         type: "tracks",
-        limit: 100,
+        limit: REEF_CHART_LIMIT,
       }),
       signal: AbortSignal.timeout(15000),
     });
@@ -189,13 +193,15 @@ async function handleAlbumsRequest(request, env) {
     return textResponse("The chart must contain at least 12 tracks with album and artist details.", 502);
   }
 
-  const random = createSeededRandom(hashSeed(`${today}-${country}`));
+  const random = createSeededRandom(hashSeed(`${today}-${country}-${REEF_CHART_LIMIT}`));
   for (let index = tracks.length - 1; index > 0; index -= 1) {
     const randomIndex = Math.floor(random() * (index + 1));
     [tracks[index], tracks[randomIndex]] = [tracks[randomIndex], tracks[index]];
   }
 
-  const response = jsonResponse({ data: tracks.slice(0, 12) }, cacheTtl);
+  const dailyTracks = tracks.slice(0, 12);
+  const gameVersion = `${DAILY_TRACKS_CACHE_VERSION}:${REEF_CHART_LIMIT}:${dailyTracks.map((track) => track.id).join(",")}`;
+  const response = jsonResponse({ data: dailyTracks, gameVersion }, cacheTtl);
   try {
     await cache.put(cacheKey, response.clone());
   } catch (error) {
