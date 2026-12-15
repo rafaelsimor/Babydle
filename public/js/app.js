@@ -5,8 +5,7 @@ const dialogDescription = clueDialog.querySelector("#dialog-description");
 const dialogAction = clueDialog.querySelector(".dialog-action");
 const dialogResult = clueDialog.querySelector(".dialog-result");
 const dialogAnswer = clueDialog.querySelector(".dialog-answer");
-const albumTiles = Array.from(document.querySelectorAll(".album-link"));
-const playButton = document.querySelector(".play-link");
+const roundColumns = Array.from(document.querySelectorAll(".game-board > .column"));
 const countrySelector = document.querySelector(".country-selector select");
 const loadError = document.querySelector(".load-error");
 const loadErrorMessage = loadError.querySelector(".load-error-message");
@@ -50,10 +49,10 @@ function createSeededRandom(seed) {
   };
 }
 
-function setPlayButtonPlaying(isPlaying) {
-  const icon = playButton.querySelector("span");
+function setPlayButtonPlaying(button, isPlaying) {
+  const icon = button.querySelector("span");
   icon.className = isPlaying ? "stop-icon" : "play-icon";
-  playButton.setAttribute("aria-label", isPlaying ? "Stop preview" : "Play preview");
+  button.setAttribute("aria-label", isPlaying ? "Stop preview" : "Play preview");
 }
 
 function stopPreview() {
@@ -61,10 +60,10 @@ function stopPreview() {
     return;
   }
 
-  activePreview.pause();
-  activePreview.currentTime = 0;
+  activePreview.audio.pause();
+  activePreview.audio.currentTime = 0;
+  setPlayButtonPlaying(activePreview.button, false);
   activePreview = null;
-  setPlayButtonPlaying(false);
 }
 
 async function loadMusicClues() {
@@ -104,22 +103,57 @@ async function loadMusicClues() {
     reportGuessStorageError(error);
   }
 
-  const seededRandom = createSeededRandom(hashSeed(`${today}-${countrySelector.value}-preview`));
-  const previewTrack = tracks[Math.floor(seededRandom() * 4)];
-  const answerTrackIndex = tracks.findIndex((track) => track.album.id === previewTrack.album.id);
+  const country = countrySelector.value;
+  const savedCountryState = dailyGuessState.countries[country];
+  const isValidGuess = (guess, roundIndex) =>
+    guess
+    && Number.isSafeInteger(guess.trackIndex)
+    && guess.trackIndex >= roundIndex * 4
+    && guess.trackIndex < roundIndex * 4 + 4
+    && typeof guess.isCorrect === "boolean";
+  const guesses = [];
 
-  if (Number.isSafeInteger(previewTrack.id) && previewTrack.id > 0) {
+  if (Array.isArray(savedCountryState?.guesses)) {
+    for (let roundIndex = 0; roundIndex < 3; roundIndex += 1) {
+      if (!isValidGuess(savedCountryState.guesses[roundIndex], roundIndex)) {
+        break;
+      }
+      guesses.push(savedCountryState.guesses[roundIndex]);
+    }
+  } else if (isValidGuess(savedCountryState, 0)) {
+    guesses.push(savedCountryState);
+  }
+
+  const rounds = roundColumns.map((column, roundIndex) => {
+    const roundStart = roundIndex * 4;
+    const roundTracks = tracks.slice(roundStart, roundStart + 4);
+    const seedValue = roundIndex === 0
+      ? `${today}-${country}-preview`
+      : `${today}-${country}-preview-${roundIndex}`;
+    const seededRandom = createSeededRandom(hashSeed(seedValue));
+    const previewTrack = roundTracks[Math.floor(seededRandom() * roundTracks.length)];
+    const answerTrackIndex = tracks.findIndex((track, index) =>
+      index >= roundStart && index < roundStart + 4 && track.album.id === previewTrack.album.id
+    );
+    const playButton = column.querySelector(".play-link");
+    const content = column.querySelector(".round-content");
+    const lockIcon = column.querySelector(".lock-icon");
+    const tiles = Array.from(column.querySelectorAll(".album-link"));
+
     playButton.addEventListener("click", async () => {
-      if (activePreview) {
+      if (activePreview?.button === playButton) {
         stopPreview();
         return;
       }
+      if (activePreview) {
+        stopPreview();
+      }
 
       const audio = new Audio(`/api/preview?id=${encodeURIComponent(previewTrack.id)}`);
-      activePreview = audio;
-      setPlayButtonPlaying(true);
+      activePreview = { audio, button: playButton };
+      setPlayButtonPlaying(playButton, true);
       audio.addEventListener("ended", () => {
-        if (activePreview === audio) {
+        if (activePreview?.audio === audio) {
           stopPreview();
         }
       });
@@ -127,7 +161,7 @@ async function loadMusicClues() {
       try {
         await audio.play();
       } catch (error) {
-        if (activePreview !== audio) {
+        if (activePreview?.audio !== audio) {
           return;
         }
         stopPreview();
@@ -136,39 +170,74 @@ async function loadMusicClues() {
         loadError.hidden = false;
       }
     });
-    playButton.disabled = false;
-  } else {
-    console.error("The selected track does not have a valid ID for preview lookup.");
-    loadErrorMessage.textContent = "The selected track preview is unavailable.";
-    loadError.hidden = false;
-  }
 
-  const savedGuess = dailyGuessState.countries[countrySelector.value];
-  let submittedGuess = savedGuess
-    && Number.isSafeInteger(savedGuess.trackIndex)
-    && savedGuess.trackIndex >= 0
-    && savedGuess.trackIndex < tracks.length
-    && typeof savedGuess.isCorrect === "boolean"
-    ? { track: tracks[savedGuess.trackIndex], isCorrect: savedGuess.isCorrect }
-    : null;
+    tiles.forEach((tile, tileIndex) => {
+      const trackIndex = roundStart + tileIndex;
+      const track = tracks[trackIndex];
+      const description = `${track.album.title} by ${track.artist.name}`;
+      const image = tile.querySelector("img");
+      const tileImageUrl = new URL("/image", window.location.origin);
+      tileImageUrl.searchParams.set("url", track.album.cover_medium);
+      image.src = tileImageUrl.toString();
+      image.alt = `Album cover: ${description}`;
+      tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
 
-  const markGuessResult = (tile, description, isCorrect) => {
-    const result = isCorrect ? "correct" : "incorrect";
-    tile.classList.toggle("is-correct", isCorrect);
-    tile.classList.toggle("is-incorrect", !isCorrect);
-    const answerLabel = tile.classList.contains("is-answer") ? "; correct answer" : "";
-    tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; ${result} guess${answerLabel}`);
-  };
+      tile.addEventListener("click", (event) => {
+        event.preventDefault();
+        if (roundIndex > guesses.length) {
+          return;
+        }
 
-  const showSubmittedGuess = () => {
-    const { isCorrect } = submittedGuess;
+        const selectedArtworkUrl = new URL("/image", window.location.origin);
+        selectedArtworkUrl.searchParams.set("url", track.album.cover_big);
+        dialogArtwork.src = selectedArtworkUrl.toString();
+        dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
+        dialogTitle.textContent = track.album.title;
+        dialogDescription.textContent = track.artist.name;
+        dialogAction.hidden = Boolean(guesses[roundIndex]);
+        dialogResult.hidden = true;
+        dialogAnswer.hidden = true;
+        dialogResult.classList.remove("is-correct");
+        dialogAnswer.classList.remove("is-correct");
+
+        dialogAction.onclick = () => {
+          if (guesses[roundIndex]) {
+            return;
+          }
+
+          guesses[roundIndex] = {
+            trackIndex,
+            isCorrect: track.album.id === previewTrack.album.id
+          };
+          dailyGuessState.countries[country] = { guesses };
+          try {
+            window.localStorage.setItem("babydle-guesses", JSON.stringify(dailyGuessState));
+          } catch (error) {
+            reportGuessStorageError(error);
+          }
+          renderRoundState();
+          showSubmittedGuess(roundIndex);
+        };
+        if (guesses[roundIndex]) {
+          showSubmittedGuess(roundIndex);
+        }
+        clueDialog.showModal();
+      });
+    });
+
+    return { answerTrackIndex, column, content, lockIcon, playButton, previewTrack, tiles, roundStart };
+  });
+
+  function showSubmittedGuess(roundIndex) {
+    const guess = guesses[roundIndex];
+    const { previewTrack } = rounds[roundIndex];
     const answerImage = dialogAnswer.querySelector("img");
     const answerImageUrl = new URL("/image", window.location.origin);
     answerImageUrl.searchParams.set("url", previewTrack.album.cover_medium);
 
     answerImage.src = answerImageUrl.toString();
     answerImage.alt = `Correct album cover: ${previewTrack.album.title}`;
-    dialogAnswer.querySelector(".dialog-answer-intro").textContent = isCorrect
+    dialogAnswer.querySelector(".dialog-answer-intro").textContent = guess.isCorrect
       ? "You're right! It's "
       : "The correct song was ";
     dialogAnswer.querySelector(".dialog-answer-song").textContent = previewTrack.title;
@@ -176,80 +245,60 @@ async function loadMusicClues() {
     dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
     dialogAnswer.querySelector(".dialog-answer-from").textContent = " from ";
     dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
-    dialogResult.textContent = isCorrect ? "hit!" : "miss!";
-    dialogResult.classList.toggle("is-correct", isCorrect);
-    dialogAnswer.classList.toggle("is-correct", isCorrect);
+    dialogResult.textContent = guess.isCorrect ? "hit!" : "miss!";
+    dialogResult.classList.toggle("is-correct", guess.isCorrect);
+    dialogAnswer.classList.toggle("is-correct", guess.isCorrect);
     dialogAction.hidden = true;
     dialogResult.hidden = false;
     dialogAnswer.hidden = false;
-  };
+  }
 
-  albumTiles.forEach((tile, index) => {
-    const track = tracks[index];
-    const image = tile.querySelector("img");
-    const description = `${track.album.title} by ${track.artist.name}`;
+  function renderRoundState() {
+    rounds.forEach((round, roundIndex) => {
+      const unlocked = roundIndex <= guesses.length;
+      const guess = guesses[roundIndex];
 
-    const tileImageUrl = new URL("/image", window.location.origin);
-    tileImageUrl.searchParams.set("url", track.album.cover_medium);
-    image.src = tileImageUrl.toString();
-    image.alt = `Album cover: ${description}`;
-    tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
-
-    if (submittedGuess) {
-      tile.classList.add("has-submitted-guess");
-      if (index === answerTrackIndex) {
-        tile.classList.add("is-answer");
-        tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; correct answer`);
+      round.column.classList.toggle("active-column", unlocked);
+      round.column.classList.toggle("locked-column", !unlocked);
+      round.content.hidden = !unlocked;
+      if (unlocked && round.lockIcon) {
+        round.lockIcon.remove();
+        round.lockIcon = null;
+      }
+      const hasValidPreview = Number.isSafeInteger(round.previewTrack.id) && round.previewTrack.id > 0;
+      round.playButton.disabled = !unlocked || !hasValidPreview;
+      if (unlocked && !hasValidPreview && !round.previewErrorReported) {
+        console.error(`The selected track preview for round ${roundIndex + 1} is unavailable.`);
+        loadErrorMessage.textContent = `The round ${roundIndex + 1} track preview is unavailable.`;
+        loadError.hidden = false;
+        round.previewErrorReported = true;
       }
 
-      if (submittedGuess.track === track) {
-        markGuessResult(tile, description, submittedGuess.isCorrect);
-      }
-    }
+      round.tiles.forEach((tile, tileIndex) => {
+        const trackIndex = round.roundStart + tileIndex;
+        const track = tracks[trackIndex];
+        const description = `${track.album.title} by ${track.artist.name}`;
+        const selected = guess && guess.trackIndex === trackIndex;
+        const isAnswer = trackIndex === round.answerTrackIndex;
 
-    tile.addEventListener("click", (event) => {
-      event.preventDefault();
-      const selectedArtworkUrl = new URL("/image", window.location.origin);
-      selectedArtworkUrl.searchParams.set("url", track.album.cover_big);
-      dialogArtwork.src = selectedArtworkUrl.toString();
-      dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
-      dialogTitle.textContent = track.album.title;
-      dialogDescription.textContent = track.artist.name;
-      dialogAction.hidden = Boolean(submittedGuess);
-      dialogResult.hidden = true;
-      dialogAnswer.hidden = true;
-      dialogResult.classList.remove("is-correct");
-      dialogAnswer.classList.remove("is-correct");
+        tile.classList.toggle("has-submitted-guess", Boolean(guess));
+        tile.classList.toggle("is-answer", Boolean(guess && isAnswer));
+        tile.classList.toggle("is-correct", Boolean(selected && guess.isCorrect));
+        tile.classList.toggle("is-incorrect", Boolean(selected && !guess.isCorrect));
 
-      dialogAction.onclick = () => {
-        const isCorrect = track.album.id === previewTrack.album.id;
-        submittedGuess = {
-          track,
-          isCorrect
-        };
-        albumTiles.forEach((albumTile, tileIndex) => {
-          albumTile.classList.add("has-submitted-guess");
-          if (tileIndex === answerTrackIndex) {
-            albumTile.classList.add("is-answer");
-            const answerTrack = tracks[tileIndex];
-            albumTile.setAttribute(
-              "aria-label",
-              `Guess this album for the loaded song: ${answerTrack.album.title} by ${answerTrack.artist.name}; correct answer`
-            );
-          }
-        });
-        markGuessResult(tile, description, isCorrect);
-        dailyGuessState.countries[countrySelector.value] = { trackIndex: index, isCorrect };
-        try {
-          window.localStorage.setItem("babydle-guesses", JSON.stringify(dailyGuessState));
-        } catch (error) {
-          reportGuessStorageError(error);
+        if (selected) {
+          const result = guess.isCorrect ? "correct" : "incorrect";
+          tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; ${result} guess`);
+        } else if (guess && isAnswer) {
+          tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; correct answer`);
+        } else {
+          tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
         }
-        showSubmittedGuess();
-      };
-      clueDialog.showModal();
+      });
     });
-  });
+  }
+
+  renderRoundState();
 }
 
 loadMusicClues().catch((error) => {

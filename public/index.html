@@ -42,36 +42,52 @@
     <main>
       <section class="game-board" aria-label="Daily music game">
         <div class="column active-column">
-          <button class="play-link" type="button" aria-label="Play preview" disabled>
-            <span class="play-icon" aria-hidden="true"></span>
-          </button>
-          <div class="album-list" aria-label="Today's music clues">
-            <a class="album-link" href="#" aria-label="Music clue 1">
-              <img src="./images/default.jpg" alt="Mystery music clue">
-            </a>
-            <a class="album-link" href="#" aria-label="Music clue 2">
-              <img src="./images/default.jpg" alt="Mystery music clue">
-            </a>
-            <a class="album-link" href="#" aria-label="Music clue 3">
-              <img src="./images/default.jpg" alt="Mystery music clue">
-            </a>
-            <a class="album-link" href="#" aria-label="Music clue 4">
-              <img src="./images/default.jpg" alt="Mystery music clue">
-            </a>
+          <div class="round-content">
+            <button class="play-link" type="button" aria-label="Play preview" disabled>
+              <span class="play-icon" aria-hidden="true"></span>
+            </button>
+            <div class="album-list" aria-label="Round 1 music clues">
+              <a class="album-link" href="#" aria-label="Music clue 1"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 2"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 3"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 4"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+            </div>
+            <p class="load-error" role="alert" hidden>
+              <span class="load-error-message"></span>
+              <a class="local-server-link" href="http://127.0.0.1:8787/" hidden>Open Babydle on the local server</a>
+            </p>
           </div>
-          <p class="load-error" role="alert" hidden>
-            <span class="load-error-message"></span>
-            <a class="local-server-link" href="http://127.0.0.1:8787/" hidden>Open Babydle on the local server</a>
-          </p>
         </div>
 
         <div class="column locked-column" aria-label="Locked">
+          <div class="round-content" hidden>
+            <button class="play-link" type="button" aria-label="Play preview" disabled>
+              <span class="play-icon" aria-hidden="true"></span>
+            </button>
+            <div class="album-list" aria-label="Round 2 music clues">
+              <a class="album-link" href="#" aria-label="Music clue 5"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 6"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 7"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 8"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+            </div>
+          </div>
           <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
             <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
           </svg>
         </div>
 
         <div class="column locked-column" aria-label="Locked">
+          <div class="round-content" hidden>
+            <button class="play-link" type="button" aria-label="Play preview" disabled>
+              <span class="play-icon" aria-hidden="true"></span>
+            </button>
+            <div class="album-list" aria-label="Round 3 music clues">
+              <a class="album-link" href="#" aria-label="Music clue 9"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 10"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 11"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+              <a class="album-link" href="#" aria-label="Music clue 12"><img src="./images/default.jpg" alt="Mystery music clue"></a>
+            </div>
+          </div>
           <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
             <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
           </svg>

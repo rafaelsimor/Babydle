@@ -407,6 +407,10 @@ main {
   color: #fffdf9;
 }
 
+.lock-icon[hidden] {
+  display: none;
+}
+
 .lock-icon path {
   fill: currentColor;
 }
