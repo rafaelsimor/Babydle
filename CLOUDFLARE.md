@@ -27,7 +27,10 @@ Open **http://127.0.0.1:8787/** in your browser. Do not open
 link back to the local server instead of attempting an unsupported
 `file:///api/albums` request.
 The page requests its 12 daily album samples from `/api/albums` and loads
-covers through `/image`, both served by the Worker on the same origin.
+covers through `/image`, both served by the Worker on the same origin. Track
+previews are requested through `/api/preview?id=...`; the Worker fetches a
+fresh Deezer preview URL when playback starts because bundled preview URLs
+expire.
 
 With the default setting, local development uses the bundled sample chart and
 does not need a Reef API key. To use Reef locally, change `USE_REEF_API` to

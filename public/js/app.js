@@ -3,10 +3,12 @@ const dialogArtwork = clueDialog.querySelector(".dialog-artwork");
 const dialogTitle = clueDialog.querySelector("#dialog-title");
 const dialogDescription = clueDialog.querySelector("#dialog-description");
 const albumTiles = Array.from(document.querySelectorAll(".album-link"));
+const playButton = document.querySelector(".play-link");
 const countrySelector = document.querySelector(".country-selector select");
 const loadError = document.querySelector(".load-error");
 const loadErrorMessage = loadError.querySelector(".load-error-message");
 const localServerLink = loadError.querySelector(".local-server-link");
+let activePreview = null;
 
 const requestedCountry = new URLSearchParams(window.location.search).get("country");
 if (Array.from(countrySelector.options).some((option) => option.value === requestedCountry)) {
@@ -18,6 +20,43 @@ countrySelector.addEventListener("change", () => {
   pageUrl.searchParams.set("country", countrySelector.value);
   window.location.assign(pageUrl);
 });
+
+function hashSeed(value) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function createSeededRandom(seed) {
+  let state = seed;
+  return () => {
+    state += 0x6D2B79F5;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function setPlayButtonPlaying(isPlaying) {
+  const icon = playButton.querySelector("span");
+  icon.className = isPlaying ? "stop-icon" : "play-icon";
+  playButton.setAttribute("aria-label", isPlaying ? "Stop preview" : "Play preview");
+}
+
+function stopPreview() {
+  if (!activePreview) {
+    return;
+  }
+
+  activePreview.pause();
+  activePreview.currentTime = 0;
+  activePreview = null;
+  setPlayButtonPlaying(false);
+}
 
 async function loadMusicClues() {
   if (window.location.protocol === "file:") {
@@ -37,6 +76,45 @@ async function loadMusicClues() {
 
   if (!Array.isArray(tracks) || tracks.length < 12) {
     throw new Error("The album endpoint must return at least 12 samples.");
+  }
+
+  const today = new Date().toISOString().slice(0, 10);
+  const seededRandom = createSeededRandom(hashSeed(`${today}-${countrySelector.value}-preview`));
+  const previewTrack = tracks[Math.floor(seededRandom() * 4)];
+
+  if (Number.isSafeInteger(previewTrack.id) && previewTrack.id > 0) {
+    playButton.addEventListener("click", async () => {
+      if (activePreview) {
+        stopPreview();
+        return;
+      }
+
+      const audio = new Audio(`/api/preview?id=${encodeURIComponent(previewTrack.id)}`);
+      activePreview = audio;
+      setPlayButtonPlaying(true);
+      audio.addEventListener("ended", () => {
+        if (activePreview === audio) {
+          stopPreview();
+        }
+      });
+
+      try {
+        await audio.play();
+      } catch (error) {
+        if (activePreview !== audio) {
+          return;
+        }
+        stopPreview();
+        console.error("Unable to play the music preview.", error);
+        loadErrorMessage.textContent = "Unable to play this track preview. Please try again.";
+        loadError.hidden = false;
+      }
+    });
+    playButton.disabled = false;
+  } else {
+    console.error("The selected track does not have a valid ID for preview lookup.");
+    loadErrorMessage.textContent = "The selected track preview is unavailable.";
+    loadError.hidden = false;
   }
 
   albumTiles.forEach((tile, index) => {

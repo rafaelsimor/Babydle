@@ -1,4 +1,5 @@
 const DEEZER_IMAGE_HOST = "cdn-images.dzcdn.net";
+const DEEZER_PREVIEW_HOST = "cdnt-preview.dzcdn.net";
 const DEEZER_CHART_COUNTRIES = new Set(["ie", "br", "jo", "au", "ca", "mt", "nz", "es", "gb", "us"]);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
@@ -141,6 +142,57 @@ async function handleAlbumsRequest(request, env) {
   return jsonResponse({ data: tracks.slice(0, 12) });
 }
 
+async function handlePreviewRequest(request) {
+  if (request.method !== "GET") {
+    return new Response("Method not allowed.", {
+      status: 405,
+      headers: {
+        "Allow": "GET",
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+    });
+  }
+
+  const trackId = new URL(request.url).searchParams.get("id");
+  if (!trackId || !/^[1-9]\d*$/.test(trackId) || !Number.isSafeInteger(Number(trackId))) {
+    return textResponse("Provide a valid track ID.", 400);
+  }
+
+  const trackResponse = await fetch(`https://api.deezer.com/track/${trackId}`, {
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!trackResponse.ok) {
+    console.error(`Unable to refresh the track preview: ${trackResponse.status}`);
+    return textResponse("Unable to load the track preview.", 502);
+  }
+
+  const track = await trackResponse.json();
+  if (typeof track.preview !== "string" || track.preview.length === 0) {
+    return textResponse("The track does not have a preview available.", 404);
+  }
+
+  let previewUrl;
+  try {
+    previewUrl = new URL(track.preview);
+  } catch {
+    console.error("Deezer returned an invalid track preview URL.");
+    return textResponse("The track preview URL is invalid.", 502);
+  }
+
+  if (previewUrl.protocol !== "https:" || previewUrl.hostname !== DEEZER_PREVIEW_HOST || previewUrl.port) {
+    console.error("Deezer returned an unsupported track preview URL.");
+    return textResponse("The track preview URL is unsupported.", 502);
+  }
+
+  return new Response(null, {
+    status: 302,
+    headers: {
+      "Cache-Control": "no-store",
+      "Location": previewUrl.toString(),
+    },
+  });
+}
+
 async function handleImageRequest(request) {
   const requestUrl = new URL(request.url);
   const imageUrlParameter = requestUrl.searchParams.get("url");
@@ -260,6 +312,15 @@ export default {
       } catch (error) {
         console.error("Unable to load album samples:", error);
         return textResponse("Unable to load album samples.", 500);
+      }
+    }
+
+    if (requestUrl.pathname === "/api/preview") {
+      try {
+        return await handlePreviewRequest(request);
+      } catch (error) {
+        console.error("Unable to load the track preview:", error);
+        return textResponse("Unable to load the track preview.", 500);
       }
     }
 
