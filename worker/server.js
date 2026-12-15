@@ -31,10 +31,10 @@ function textResponse(message, status) {
   });
 }
 
-function jsonResponse(data) {
+function jsonResponse(data, maxAge = 0) {
   return new Response(JSON.stringify(data), {
     headers: {
-      "Cache-Control": "no-store",
+      "Cache-Control": maxAge > 0 ? `public, max-age=${maxAge}` : "no-store",
       "Content-Type": "application/json; charset=utf-8",
     },
   });
@@ -110,6 +110,29 @@ async function handleAlbumsRequest(request, env) {
     return textResponse("Unsupported chart country.", 400);
   }
 
+  const now = new Date();
+  const today = now.toISOString().slice(0, 10);
+  const cacheTtl = Math.ceil((Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+  ) - now.getTime()) / 1000);
+  const cacheUrl = new URL(request.url);
+  cacheUrl.search = "";
+  cacheUrl.searchParams.set("country", country);
+  cacheUrl.searchParams.set("date", today);
+  const cacheKey = new Request(cacheUrl, { method: "GET" });
+  let cache;
+  try {
+    cache = caches.default;
+    const cachedResponse = await cache.match(cacheKey);
+    if (cachedResponse) {
+      return cachedResponse;
+    }
+  } catch (error) {
+    console.error("Unable to read the album response cache:", error);
+  }
+
   let chartResponse;
   if (env.USE_REEF_API === "true") {
     if (typeof env.reefapikey !== "string" || env.reefapikey.length === 0) {
@@ -166,14 +189,19 @@ async function handleAlbumsRequest(request, env) {
     return textResponse("The chart must contain at least 12 tracks with album and artist details.", 502);
   }
 
-  const today = new Date().toISOString().slice(0, 10);
   const random = createSeededRandom(hashSeed(`${today}-${country}`));
   for (let index = tracks.length - 1; index > 0; index -= 1) {
     const randomIndex = Math.floor(random() * (index + 1));
     [tracks[index], tracks[randomIndex]] = [tracks[randomIndex], tracks[index]];
   }
 
-  return jsonResponse({ data: tracks.slice(0, 12) });
+  const response = jsonResponse({ data: tracks.slice(0, 12) }, cacheTtl);
+  try {
+    await cache.put(cacheKey, response.clone());
+  } catch (error) {
+    console.error("Unable to write the album response cache:", error);
+  }
+  return response;
 }
 
 async function handlePreviewRequest(request) {

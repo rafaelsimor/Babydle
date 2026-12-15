@@ -5,7 +5,7 @@
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
   "vars": {
-    "USE_REEF_API": "false"
+    "USE_REEF_API": "true"
   },
   "assets": {
     "directory": ".site-build",
