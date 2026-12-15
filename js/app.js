@@ -14,6 +14,7 @@ const API_ORIGIN = window.location.hostname === "rafaelsimor.github.io"
   ? "https://babydle-image-proxy.rafaelsimor.workers.dev"
   : window.location.origin;
 let activePreview = null;
+const preloadedArtwork = new Map();
 
 function reportGuessStorageError(error) {
   console.error("Unable to persist today's guess.", error);
@@ -56,6 +57,23 @@ function setPlayButtonPlaying(button, isPlaying) {
   const icon = button.querySelector("span");
   icon.className = isPlaying ? "stop-icon" : "play-icon";
   button.setAttribute("aria-label", isPlaying ? "Stop preview" : "Play preview");
+}
+
+function getImageUrl(url) {
+  const imageUrl = new URL("/image", API_ORIGIN);
+  imageUrl.searchParams.set("url", url);
+  return imageUrl.toString();
+}
+
+function preloadArtwork(url) {
+  const imageUrl = getImageUrl(url);
+  if (preloadedArtwork.has(imageUrl)) {
+    return;
+  }
+
+  const image = new Image();
+  image.src = imageUrl;
+  preloadedArtwork.set(imageUrl, image);
 }
 
 function stopPreview() {
@@ -187,9 +205,7 @@ async function loadMusicClues() {
       const track = tracks[trackIndex];
       const description = `${track.album.title} by ${track.artist.name}`;
       const image = tile.querySelector("img");
-      const tileImageUrl = new URL("/image", API_ORIGIN);
-      tileImageUrl.searchParams.set("url", track.album.cover_medium);
-      image.src = tileImageUrl.toString();
+      image.src = getImageUrl(track.album.cover_medium);
       image.alt = `Album cover: ${description}`;
       tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
 
@@ -199,9 +215,7 @@ async function loadMusicClues() {
           return;
         }
 
-        const selectedArtworkUrl = new URL("/image", API_ORIGIN);
-        selectedArtworkUrl.searchParams.set("url", track.album.cover_big);
-        dialogArtwork.src = selectedArtworkUrl.toString();
+        dialogArtwork.src = getImageUrl(track.album.cover_big);
         dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
         dialogTitle.textContent = track.album.title;
         dialogDescription.textContent = track.artist.name;
@@ -238,10 +252,7 @@ async function loadMusicClues() {
     const guess = guesses[roundIndex];
     const { previewTrack } = rounds[roundIndex];
     const answerImage = dialogAnswer.querySelector("img");
-    const answerImageUrl = new URL("/image", API_ORIGIN);
-    answerImageUrl.searchParams.set("url", previewTrack.album.cover_medium);
-
-    answerImage.src = answerImageUrl.toString();
+    answerImage.src = getImageUrl(previewTrack.album.cover_medium);
     answerImage.alt = `Correct album cover: ${previewTrack.album.title}`;
     dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
     dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
@@ -295,6 +306,14 @@ async function loadMusicClues() {
         }
       });
     });
+
+    const activeRound = rounds[guesses.length];
+    if (activeRound) {
+      activeRound.tiles.forEach((_, tileIndex) => {
+        const track = tracks[activeRound.roundStart + tileIndex];
+        preloadArtwork(track.album.cover_big);
+      });
+    }
   }
 
   renderRoundState();
@@ -307,6 +326,15 @@ loadMusicClues().catch((error) => {
 });
 
 clueDialog.querySelector(".dialog-close").addEventListener("click", () => clueDialog.close());
+
+clueDialog.addEventListener("close", () => {
+  if (clueDialog.open) {
+    return;
+  }
+
+  dialogArtwork.removeAttribute("src");
+  dialogArtwork.alt = "";
+});
 
 clueDialog.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && clueDialog.open) {
