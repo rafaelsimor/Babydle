@@ -4,6 +4,9 @@
   "main": "server.js",
   "compatibility_date": "2026-12-15",
   "workers_dev": true,
+  "vars": {
+    "USE_REEF_API": "false"
+  },
   "assets": {
     "directory": "public",
     "binding": "ASSETS",

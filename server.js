@@ -75,34 +75,48 @@ async function handleAlbumsRequest(request, env) {
     return textResponse("Unsupported chart country.", 400);
   }
 
-  if (typeof env.reefapikey !== "string" || env.reefapikey.length === 0) {
-    console.error("The Reef API key is not configured.");
-    return textResponse("The album service is not configured.", 500);
-  }
+  let chartResponse;
+  if (env.USE_REEF_API === "true") {
+    if (typeof env.reefapikey !== "string" || env.reefapikey.length === 0) {
+      console.error("The Reef API key is not configured.");
+      return textResponse("The album service is not configured.", 500);
+    }
 
-  const chartResponse = await fetch("https://api.reefapi.com/deezer/v1/chart", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": env.reefapikey,
-    },
-    body: JSON.stringify({
-      country,
-      type: "tracks",
-      limit: 100,
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!chartResponse.ok) {
-    console.error(`Unable to load the Reef chart: ${chartResponse.status}`);
-    return textResponse("Unable to load the music chart.", 502);
+    chartResponse = await fetch("https://api.reefapi.com/deezer/v1/chart", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-api-key": env.reefapikey,
+      },
+      body: JSON.stringify({
+        country,
+        type: "tracks",
+        limit: 100,
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!chartResponse.ok) {
+      console.error(`Unable to load the Reef chart: ${chartResponse.status}`);
+      return textResponse("Unable to load the music chart.", 502);
+    }
+  } else {
+    const chartUrl = new URL("/data/sample_chart.json", request.url);
+    chartResponse = await env.ASSETS.fetch(new Request(chartUrl));
+    if (!chartResponse.ok) {
+      console.error(`Unable to load the sample chart: ${chartResponse.status}`);
+      return textResponse("Unable to load the sample chart.", 500);
+    }
   }
 
   const chart = await chartResponse.json();
-  const chartTracks = Array.isArray(chart.data) ? chart.data : chart.data?.results;
+  const chartTracks = Array.isArray(chart.data)
+    ? chart.data
+    : env.USE_REEF_API === "true" && Array.isArray(chart.data?.results)
+      ? chart.data.results
+      : null;
   if (!Array.isArray(chartTracks)) {
-    console.error("The Reef chart has an invalid format.");
-    return textResponse("The music chart has an invalid format.", 502);
+    console.error("The chart has an invalid format.");
+    return textResponse("The chart has an invalid format.", 502);
   }
 
   const tracks = chartTracks.filter((track) =>
@@ -113,7 +127,7 @@ async function handleAlbumsRequest(request, env) {
   );
 
   if (tracks.length < 12) {
-    console.error("The Reef chart contains fewer than 12 tracks with album and artist details.");
+    console.error("The chart contains fewer than 12 tracks with album and artist details.");
     return textResponse("The chart must contain at least 12 tracks with album and artist details.", 502);
   }
 

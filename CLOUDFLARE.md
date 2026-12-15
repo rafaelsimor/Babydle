@@ -4,6 +4,9 @@ The Worker in `server.js` serves the page's album API and proxies Deezer cover
 images. Wrangler serves the static files from `public/`: the page is in
 `public/index.html`, with its CSS, JavaScript, and images organized into
 subfolders. `public/.assetsignore` limits the deployed assets to those files.
+The `USE_REEF_API` Worker variable controls whether album data comes from Reef
+or the bundled `public/data/sample_chart.json`; it is set to `"false"` by
+default.
 
 ## Run locally
 
@@ -26,7 +29,9 @@ link back to the local server instead of attempting an unsupported
 The page requests its 12 daily album samples from `/api/albums` and loads
 covers through `/image`, both served by the Worker on the same origin.
 
-Configure the Reef API key for local development in the ignored `.dev.vars`
+With the default setting, local development uses the bundled sample chart and
+does not need a Reef API key. To use Reef locally, change `USE_REEF_API` to
+`"true"` in `wrangler.jsonc` and configure the key in the ignored `.dev.vars`
 file. Copy the `reefapikey` value from your local `secrets.json` into this
 file; do not expose it in browser code or commit it:
 
@@ -34,12 +39,12 @@ file; do not expose it in browser code or commit it:
 reefapikey="your Reef API key"
 ```
 
-The page requests its 12 daily album samples from `/api/albums`, which fetches
-the selected country's chart from Reef. For example:
+The page requests its 12 daily album samples from `/api/albums`. Reef mode
+fetches the selected country's chart; static mode uses the bundled chart. For
+example:
 **http://127.0.0.1:8787/api/albums?country=ie**.
 
-If you already had `npm start` running when you changed `server.js` or
-`wrangler.jsonc`, stop it with Ctrl+C and run `npm start` again.
+After changing `USE_REEF_API`, restart `npm start` for the change to take effect.
 
 ## Deploy to Cloudflare
 
@@ -56,15 +61,18 @@ If you already had `npm start` running when you changed `server.js` or
    npm run deploy
    ```
 
-4. Configure the `reefapikey` Worker secret from your local `secrets.json`
-   value before using the album API:
+4. To enable Reef for the deployed Worker, change `USE_REEF_API` to `"true"`
+   in `wrangler.jsonc`, configure the Worker secret, then deploy again:
 
    ```sh
    npx wrangler secret put reefapikey
+   npm run deploy
    ```
 
    Enter the key when prompted. Keep it out of source files and deployed
-   assets.
+   assets. To disable Reef and return to the static chart, set `USE_REEF_API`
+   to `"false"` in `wrangler.jsonc` and deploy again. The default configuration
+   is disabled.
 
 5. Open the URL printed by Wrangler, usually:
 
