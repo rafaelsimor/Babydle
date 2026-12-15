@@ -144,7 +144,7 @@
 
       .column {
         min-width: 0;
-        min-height: 660px;
+        min-height: min(660px, calc(100vh - 200px));
         border-radius: 20px;
       }
 
@@ -193,6 +193,8 @@
 
       .album-link {
         display: block;
+        width: min(100%, max(32px, calc((100vh - 344px) / 4)));
+        justify-self: center;
         overflow: hidden;
         aspect-ratio: 1;
         border-radius: 15px;
@@ -210,6 +212,104 @@
         width: 100%;
         height: 100%;
         object-fit: cover;
+      }
+
+      .clue-dialog {
+        width: min(390px, calc(100% - 32px));
+        max-width: none;
+        max-height: calc(100% - 32px);
+        padding: 14px;
+        overflow: auto;
+        border: 1px solid #f1d8e0;
+        border-radius: 15px;
+        background: #fffafb;
+        color: var(--ink);
+        box-shadow: 0 20px 60px rgb(75 39 52 / 24%);
+      }
+
+      .clue-dialog::backdrop {
+        background: rgb(56 39 46 / 58%);
+        backdrop-filter: blur(2px);
+      }
+
+      .dialog-close {
+        display: grid;
+        width: 30px;
+        height: 30px;
+        margin: 0 0 10px auto;
+        place-items: center;
+        border: 1px solid #ead3da;
+        border-radius: 50%;
+        background: #fff;
+        color: #806b73;
+        font: inherit;
+        font-size: 20px;
+        line-height: 1;
+        cursor: pointer;
+      }
+
+      .dialog-close:hover {
+        background: var(--pink-pale);
+      }
+
+      .dialog-close:focus-visible,
+      .dialog-action:focus-visible {
+        outline: 3px solid var(--pink-deep);
+        outline-offset: 3px;
+      }
+
+      .dialog-artwork {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1;
+        border-radius: 8px;
+        background: var(--pink-pale);
+        object-fit: cover;
+      }
+
+      .dialog-details {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding-top: 12px;
+      }
+
+      .dialog-copy {
+        min-width: 0;
+      }
+
+      .dialog-copy h2 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.15;
+      }
+
+      .dialog-copy p {
+        margin: 4px 0 0;
+        color: #887880;
+        font-size: 13px;
+      }
+
+      .dialog-action {
+        display: inline-flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 0 14px;
+        border: 0;
+        border-radius: 9px;
+        background: var(--pink-deep);
+        color: #fff;
+        font: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .dialog-action:hover {
+        background: #b9788d;
       }
 
       .locked-column {
@@ -252,6 +352,10 @@
         .album-list {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 12px;
+        }
+
+        .album-link {
+          width: 100%;
         }
 
         .play-link {
@@ -322,18 +426,66 @@
           </div>
         </div>
 
-        <div class="column locked-column" aria-label="Coming soon">
+        <div class="column locked-column" aria-label="Locked">
           <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
             <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
           </svg>
         </div>
 
-        <div class="column locked-column" aria-label="Coming soon">
+        <div class="column locked-column" aria-label="Locked">
           <svg class="lock-icon" viewBox="0 0 48 56" aria-hidden="true">
             <path d="M12 22v-6a12 12 0 0 1 24 0v6h5v31H7V22h5Zm5 0h14v-6a7 7 0 0 0-14 0v6Zm7 9a4 4 0 0 0-2 7.46V44h4v-5.54A4 4 0 0 0 24 31Z"/>
           </svg>
         </div>
       </section>
     </main>
+
+    <dialog class="clue-dialog" aria-labelledby="dialog-title" aria-describedby="dialog-description">
+      <button class="dialog-close" type="button" aria-label="Close clue dialog">&times;</button>
+      <img class="dialog-artwork" src="./default.jpg" alt="Mystery music clue artwork">
+      <div class="dialog-details">
+        <div class="dialog-copy">
+          <h2 id="dialog-title">Music clue 1</h2>
+          <p id="dialog-description">Today's mystery track</p>
+        </div>
+        <button class="dialog-action" type="button">
+          My Guess <span aria-hidden="true">&#10003;</span>
+        </button>
+      </div>
+    </dialog>
+
+    <script>
+      const clueDialog = document.querySelector(".clue-dialog");
+      const dialogArtwork = clueDialog.querySelector(".dialog-artwork");
+      const dialogTitle = clueDialog.querySelector("#dialog-title");
+
+      document.querySelectorAll(".album-link").forEach((clue, index) => {
+        clue.addEventListener("click", (event) => {
+          event.preventDefault();
+          const clueImage = clue.querySelector("img");
+
+          dialogArtwork.src = clueImage.src;
+          dialogArtwork.alt = clueImage.alt;
+          dialogTitle.textContent = `Music clue ${index + 1}`;
+          clueDialog.showModal();
+        });
+      });
+
+      clueDialog.querySelectorAll(".dialog-close, .dialog-action").forEach((button) => {
+        button.addEventListener("click", () => clueDialog.close());
+      });
+
+      clueDialog.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && clueDialog.open) {
+          clueDialog.close();
+        }
+      });
+
+      clueDialog.addEventListener("click", (event) => {
+        if (event.target === clueDialog) {
+          clueDialog.close();
+        }
+      });
+    </script>
   </body>
 </html>
