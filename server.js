@@ -37,6 +37,26 @@ function jsonResponse(data) {
   });
 }
 
+function hashSeed(value) {
+  let hash = 2166136261;
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+}
+
+function createSeededRandom(seed) {
+  let state = seed;
+  return () => {
+    state += 0x6D2B79F5;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 async function handleAlbumsRequest(request, env) {
   if (request.method !== "GET") {
     return new Response("Method not allowed.", {
@@ -71,8 +91,10 @@ async function handleAlbumsRequest(request, env) {
     return textResponse("The chart must contain at least 12 tracks with album and artist details.", 500);
   }
 
+  const today = new Date().toISOString().slice(0, 10);
+  const random = createSeededRandom(hashSeed(today));
   for (let index = tracks.length - 1; index > 0; index -= 1) {
-    const randomIndex = Math.floor(Math.random() * (index + 1));
+    const randomIndex = Math.floor(random() * (index + 1));
     [tracks[index], tracks[randomIndex]] = [tracks[randomIndex], tracks[index]];
   }
 
