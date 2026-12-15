@@ -13,6 +13,12 @@ const loadErrorMessage = loadError.querySelector(".load-error-message");
 const localServerLink = loadError.querySelector(".local-server-link");
 let activePreview = null;
 
+function reportGuessStorageError(error) {
+  console.error("Unable to persist today's guess.", error);
+  loadErrorMessage.textContent = "Your guess could not be saved on this device.";
+  loadError.hidden = false;
+}
+
 const requestedCountry = new URLSearchParams(window.location.search).get("country");
 if (Array.from(countrySelector.options).some((option) => option.value === requestedCountry)) {
   countrySelector.value = requestedCountry;
@@ -82,8 +88,25 @@ async function loadMusicClues() {
   }
 
   const today = new Date().toISOString().slice(0, 10);
+  let dailyGuessState = { date: today, countries: {} };
+  try {
+    const savedState = window.localStorage.getItem("babydle-guesses");
+    if (savedState) {
+      const parsedState = JSON.parse(savedState);
+      if (parsedState.date === today) {
+        if (!parsedState.countries || typeof parsedState.countries !== "object" || Array.isArray(parsedState.countries)) {
+          throw new Error("Saved guess data has an invalid format.");
+        }
+        dailyGuessState = parsedState;
+      }
+    }
+  } catch (error) {
+    reportGuessStorageError(error);
+  }
+
   const seededRandom = createSeededRandom(hashSeed(`${today}-${countrySelector.value}-preview`));
   const previewTrack = tracks[Math.floor(seededRandom() * 4)];
+  const answerTrackIndex = tracks.findIndex((track) => track.album.id === previewTrack.album.id);
 
   if (Number.isSafeInteger(previewTrack.id) && previewTrack.id > 0) {
     playButton.addEventListener("click", async () => {
@@ -120,7 +143,23 @@ async function loadMusicClues() {
     loadError.hidden = false;
   }
 
-  let submittedGuess = null;
+  const savedGuess = dailyGuessState.countries[countrySelector.value];
+  let submittedGuess = savedGuess
+    && Number.isSafeInteger(savedGuess.trackIndex)
+    && savedGuess.trackIndex >= 0
+    && savedGuess.trackIndex < tracks.length
+    && typeof savedGuess.isCorrect === "boolean"
+    ? { track: tracks[savedGuess.trackIndex], isCorrect: savedGuess.isCorrect }
+    : null;
+
+  const markGuessResult = (tile, description, isCorrect) => {
+    const result = isCorrect ? "correct" : "incorrect";
+    tile.classList.toggle("is-correct", isCorrect);
+    tile.classList.toggle("is-incorrect", !isCorrect);
+    const answerLabel = tile.classList.contains("is-answer") ? "; correct answer" : "";
+    tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; ${result} guess${answerLabel}`);
+  };
+
   const showSubmittedGuess = () => {
     const { isCorrect } = submittedGuess;
     const answerImage = dialogAnswer.querySelector("img");
@@ -156,6 +195,18 @@ async function loadMusicClues() {
     image.alt = `Album cover: ${description}`;
     tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}`);
 
+    if (submittedGuess) {
+      tile.classList.add("has-submitted-guess");
+      if (index === answerTrackIndex) {
+        tile.classList.add("is-answer");
+        tile.setAttribute("aria-label", `Guess this album for the loaded song: ${description}; correct answer`);
+      }
+
+      if (submittedGuess.track === track) {
+        markGuessResult(tile, description, submittedGuess.isCorrect);
+      }
+    }
+
     tile.addEventListener("click", (event) => {
       event.preventDefault();
       const selectedArtworkUrl = new URL("/image", window.location.origin);
@@ -171,10 +222,29 @@ async function loadMusicClues() {
       dialogAnswer.classList.remove("is-correct");
 
       dialogAction.onclick = () => {
+        const isCorrect = track.album.id === previewTrack.album.id;
         submittedGuess = {
           track,
-          isCorrect: track.album.id === previewTrack.album.id
+          isCorrect
         };
+        albumTiles.forEach((albumTile, tileIndex) => {
+          albumTile.classList.add("has-submitted-guess");
+          if (tileIndex === answerTrackIndex) {
+            albumTile.classList.add("is-answer");
+            const answerTrack = tracks[tileIndex];
+            albumTile.setAttribute(
+              "aria-label",
+              `Guess this album for the loaded song: ${answerTrack.album.title} by ${answerTrack.artist.name}; correct answer`
+            );
+          }
+        });
+        markGuessResult(tile, description, isCorrect);
+        dailyGuessState.countries[countrySelector.value] = { trackIndex: index, isCorrect };
+        try {
+          window.localStorage.setItem("babydle-guesses", JSON.stringify(dailyGuessState));
+        } catch (error) {
+          reportGuessStorageError(error);
+        }
         showSubmittedGuess();
       };
       clueDialog.showModal();

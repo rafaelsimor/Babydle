@@ -202,9 +202,22 @@ main {
   justify-self: center;
   overflow: hidden;
   aspect-ratio: 1;
+  border: 4px solid transparent;
   border-radius: 15px;
   background: #eadde1;
   transition: transform 140ms ease, box-shadow 140ms ease;
+}
+
+.album-link.is-correct {
+  border-color: #208548;
+}
+
+.album-link.is-answer {
+  border-color: #208548;
+}
+
+.album-link.is-incorrect {
+  border-color: #d64252;
 }
 
 .album-link:hover {
@@ -217,6 +230,11 @@ main {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+.album-link.has-submitted-guess:not(.is-correct):not(.is-incorrect):not(.is-answer) img {
+  filter: grayscale(80%);
+  opacity: 0.55;
 }
 
 .load-error {
