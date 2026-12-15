@@ -1,6 +1,7 @@
 const DEEZER_IMAGE_HOST = "cdn-images.dzcdn.net";
 const DEEZER_PREVIEW_HOST = "cdnt-preview.dzcdn.net";
 const DEEZER_CHART_COUNTRIES = new Set(["ie", "br", "jo", "au", "ca", "mt", "nz", "es", "gb", "us"]);
+const ALLOWED_API_ORIGINS = new Set(["https://rafaelsimor.github.io"]);
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const MAX_REDIRECTS = 3;
 const ALLOWED_CONTENT_TYPES = new Set([
@@ -37,6 +38,39 @@ function jsonResponse(data) {
       "Content-Type": "application/json; charset=utf-8",
     },
   });
+}
+
+function addApiCorsHeaders(response, request) {
+  const headers = new Headers(response.headers);
+  const vary = headers.get("Vary");
+  headers.set("Vary", vary ? `${vary}, Origin` : "Origin");
+
+  const origin = request.headers.get("Origin");
+  if (origin && ALLOWED_API_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  } else {
+    headers.delete("Access-Control-Allow-Origin");
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function apiPreflightResponse(request) {
+  const headers = new Headers({
+    "Access-Control-Allow-Headers": "Content-Type",
+    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Max-Age": "86400",
+  });
+  const origin = request.headers.get("Origin");
+  if (origin && ALLOWED_API_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+  }
+  headers.set("Vary", "Origin");
+  return new Response(null, { status: 204, headers });
 }
 
 function hashSeed(value) {
@@ -307,20 +341,28 @@ export default {
     const requestUrl = new URL(request.url);
 
     if (requestUrl.pathname === "/api/albums") {
+      if (request.method === "OPTIONS") {
+        return apiPreflightResponse(request);
+      }
+
       try {
-        return await handleAlbumsRequest(request, env);
+        return addApiCorsHeaders(await handleAlbumsRequest(request, env), request);
       } catch (error) {
         console.error("Unable to load album samples:", error);
-        return textResponse("Unable to load album samples.", 500);
+        return addApiCorsHeaders(textResponse("Unable to load album samples.", 500), request);
       }
     }
 
     if (requestUrl.pathname === "/api/preview") {
+      if (request.method === "OPTIONS") {
+        return apiPreflightResponse(request);
+      }
+
       try {
-        return await handlePreviewRequest(request);
+        return addApiCorsHeaders(await handlePreviewRequest(request), request);
       } catch (error) {
         console.error("Unable to load the track preview:", error);
-        return textResponse("Unable to load the track preview.", 500);
+        return addApiCorsHeaders(textResponse("Unable to load the track preview.", 500), request);
       }
     }
 

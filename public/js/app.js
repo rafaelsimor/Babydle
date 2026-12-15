@@ -10,6 +10,9 @@ const countrySelector = document.querySelector(".country-selector select");
 const loadError = document.querySelector(".load-error");
 const loadErrorMessage = loadError.querySelector(".load-error-message");
 const localServerLink = loadError.querySelector(".local-server-link");
+const API_ORIGIN = window.location.hostname === "rafaelsimor.github.io"
+  ? "https://babydle-image-proxy.rafaelsimor.workers.dev"
+  : window.location.origin;
 let activePreview = null;
 
 function reportGuessStorageError(error) {
@@ -74,7 +77,7 @@ async function loadMusicClues() {
     return;
   }
 
-  const response = await fetch(`/api/albums?country=${encodeURIComponent(countrySelector.value)}`);
+  const response = await fetch(`${API_ORIGIN}/api/albums?country=${encodeURIComponent(countrySelector.value)}`);
   if (!response.ok) {
     throw new Error(`Album request failed with status ${response.status}`);
   }
@@ -149,7 +152,7 @@ async function loadMusicClues() {
         stopPreview();
       }
 
-      const audio = new Audio(`/api/preview?id=${encodeURIComponent(previewTrack.id)}`);
+      const audio = new Audio(`${API_ORIGIN}/api/preview?id=${encodeURIComponent(previewTrack.id)}`);
       activePreview = { audio, button: playButton };
       setPlayButtonPlaying(playButton, true);
       audio.addEventListener("ended", () => {
@@ -176,7 +179,7 @@ async function loadMusicClues() {
       const track = tracks[trackIndex];
       const description = `${track.album.title} by ${track.artist.name}`;
       const image = tile.querySelector("img");
-      const tileImageUrl = new URL("/image", window.location.origin);
+      const tileImageUrl = new URL("/image", API_ORIGIN);
       tileImageUrl.searchParams.set("url", track.album.cover_medium);
       image.src = tileImageUrl.toString();
       image.alt = `Album cover: ${description}`;
@@ -188,7 +191,7 @@ async function loadMusicClues() {
           return;
         }
 
-        const selectedArtworkUrl = new URL("/image", window.location.origin);
+        const selectedArtworkUrl = new URL("/image", API_ORIGIN);
         selectedArtworkUrl.searchParams.set("url", track.album.cover_big);
         dialogArtwork.src = selectedArtworkUrl.toString();
         dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
@@ -232,7 +235,7 @@ async function loadMusicClues() {
     const guess = guesses[roundIndex];
     const { previewTrack } = rounds[roundIndex];
     const answerImage = dialogAnswer.querySelector("img");
-    const answerImageUrl = new URL("/image", window.location.origin);
+    const answerImageUrl = new URL("/image", API_ORIGIN);
     answerImageUrl.searchParams.set("url", previewTrack.album.cover_medium);
 
     answerImage.src = answerImageUrl.toString();
