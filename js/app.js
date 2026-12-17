@@ -219,9 +219,14 @@ async function loadMusicClues() {
         dialogArtwork.alt = `Selected album cover: ${track.album.title}`;
         dialogTitle.textContent = track.album.title;
         dialogDescription.textContent = track.artist.name;
-        dialogAction.hidden = Boolean(guesses[roundIndex]);
-        dialogResult.hidden = true;
-        dialogAnswer.hidden = true;
+        const submittedGuess = guesses[roundIndex];
+        dialogAction.hidden = Boolean(submittedGuess);
+        if (submittedGuess) {
+          showSubmittedGuess(roundIndex);
+        } else {
+          dialogResult.hidden = true;
+          dialogAnswer.hidden = true;
+        }
 
         dialogAction.onclick = () => {
           if (guesses[roundIndex]) {
@@ -254,9 +259,10 @@ async function loadMusicClues() {
     const answerImage = dialogAnswer.querySelector("img");
     answerImage.src = getImageUrl(previewTrack.album.cover_medium);
     answerImage.alt = `Correct album cover: ${previewTrack.album.title}`;
+    dialogAnswer.querySelector(".dialog-answer-song").textContent = previewTrack.title;
     dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
     dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
-    dialogResult.textContent = guess.isCorrect ? "Hit!" : "Miss!";
+    dialogResult.textContent = guess.isCorrect ? "You're right!" : "Miss!";
     dialogResult.classList.toggle("is-correct", guess.isCorrect);
     dialogAction.hidden = true;
     dialogResult.hidden = false;
