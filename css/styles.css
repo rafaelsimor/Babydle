@@ -360,15 +360,26 @@ main {
   background: #00a82a;
 }
 
+.dialog-answer-heading {
+  margin: 0 0 4px;
+  color: #51484c;
+  font-size: 14px;
+  text-align: left;
+}
+
+.dialog-answer-heading[hidden] {
+  display: none;
+}
+
 .dialog-answer {
   display: flex;
   align-items: center;
   gap: 14px;
   margin-top: 16px;
   color: #51484c;
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.5;
 }
 
 .dialog-answer[hidden] {
@@ -383,12 +394,16 @@ main {
   object-fit: cover;
 }
 
-.dialog-answer p {
+.dialog-answer-copy {
+  min-width: 0;
+}
+
+.dialog-answer-details {
   margin: 0;
 }
 
 .dialog-answer strong {
-  font-weight: 700;
+  font-weight: 800;
 }
 
 .locked-column {

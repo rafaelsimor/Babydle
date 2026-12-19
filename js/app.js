@@ -4,6 +4,7 @@ const dialogTitle = clueDialog.querySelector("#dialog-title");
 const dialogDescription = clueDialog.querySelector("#dialog-description");
 const dialogAction = clueDialog.querySelector(".dialog-action");
 const dialogResult = clueDialog.querySelector(".dialog-result");
+const dialogAnswerHeading = clueDialog.querySelector(".dialog-answer-heading");
 const dialogAnswer = clueDialog.querySelector(".dialog-answer");
 const roundColumns = Array.from(document.querySelectorAll(".game-board > .column"));
 const countrySelector = document.querySelector(".country-selector select");
@@ -225,6 +226,7 @@ async function loadMusicClues() {
           showSubmittedGuess(roundIndex);
         } else {
           dialogResult.hidden = true;
+          dialogAnswerHeading.hidden = true;
           dialogAnswer.hidden = true;
         }
 
@@ -262,10 +264,12 @@ async function loadMusicClues() {
     dialogAnswer.querySelector(".dialog-answer-song").textContent = previewTrack.title;
     dialogAnswer.querySelector(".dialog-answer-artist").textContent = previewTrack.artist.name;
     dialogAnswer.querySelector(".dialog-answer-album").textContent = previewTrack.album.title;
-    dialogResult.textContent = guess.isCorrect ? "You're right!" : "Miss!";
+    dialogResult.textContent = guess.isCorrect ? "Hit!" : "Miss!";
+    dialogAnswerHeading.textContent = guess.isCorrect ? "You're right, it's:" : "You're wrong, it's:";
     dialogResult.classList.toggle("is-correct", guess.isCorrect);
     dialogAction.hidden = true;
     dialogResult.hidden = false;
+    dialogAnswerHeading.hidden = false;
     dialogAnswer.hidden = false;
   }
 
