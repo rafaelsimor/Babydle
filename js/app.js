@@ -223,7 +223,14 @@ async function loadMusicClues() {
         const submittedGuess = guesses[roundIndex];
         dialogAction.hidden = Boolean(submittedGuess);
         if (submittedGuess) {
-          showSubmittedGuess(roundIndex);
+          const shouldShowResult = trackIndex === submittedGuess.trackIndex;
+          if (shouldShowResult) {
+            showSubmittedGuess(roundIndex);
+          } else {
+            dialogResult.hidden = true;
+            dialogAnswerHeading.hidden = true;
+            dialogAnswer.hidden = true;
+          }
         } else {
           dialogResult.hidden = true;
           dialogAnswerHeading.hidden = true;
